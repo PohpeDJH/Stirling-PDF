@@ -84,7 +84,7 @@ import { VersionHistoryModal } from "@editor/components/filesPage/VersionHistory
 import { RenameFileDialog } from "@editor/components/shared/RenameFileDialog";
 import { duplicateStoredFile } from "@editor/utils/duplicateFile";
 import { downloadFileFromStorage } from "@editor/utils/downloadUtils";
-import { renameStoredFile } from "@editor/services/renameStoredFile";
+import { renameLibraryFile } from "@editor/services/renameStoredFile";
 import { materializeServerStubs } from "@editor/services/fileSyncService";
 import {
   FILES_PAGE_DRAG_TYPE,
@@ -951,18 +951,22 @@ export default function FileManagerView() {
   );
 
   // The stub name is what the UI and exports read, so a rename is a metadata
-  // write; the workbench copy (if any) is updated in the same breath.
+  // write; the workbench copy (if any) is updated in the same breath, and a
+  // server file is saved back so the server keeps the new name too.
   const handleConfirmRename = useCallback(
     async (name: string) => {
       const file = renameTarget;
       if (!file) return;
       const local = await localCopyOf(file);
       if (!local) return;
-      const saved = await renameStoredFile(
+      const saved = await renameLibraryFile(
         local,
         name,
         fileActions.updateStirlingFileStub,
-      );
+      ).catch((error: unknown) => {
+        console.error("[FilesPage] Rename failed", error);
+        return false;
+      });
       if (!saved) {
         throw new Error(
           t("fileSidebar.rename.error", "Could not rename the file."),
